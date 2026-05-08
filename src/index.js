@@ -3,6 +3,7 @@ const morgan = require('morgan');
 const cors = require('cors');
 const path = require('path');
 const killPort = require('kill-port');
+const { ethers } = require('ethers');
 
 require('dotenv').config();
 
@@ -43,25 +44,61 @@ const checkPort = async (port, maxPort = 65535) => {
     require('./config/dbHandler.js').connect();
 
     /**
-     * @route    [HTTP_METHOD] /api/endpoint
-     * @desc     [Short summary of what this endpoint does, e.g., Reads or sets value in smart contract]
-     * @author   [Your Name]
-     * @access   [public/private/auth-required]
+     * @route    [GET] /api/SundayApiTest
+     * @desc     Fetches the ETH balance and latest block number from the
+     *           Ethereum mainnet using a public RPC provider. Reads data from
+     *           the Ethereum Foundation's public address as a live on-chain
+     *           data source.
+     * @author   [Sunday Ihiechukwu]
+     * @access   [public]
      * @param    {Request}  req  - Express request object. [Describe relevant body/query/params fields]
      * @param    {Response} res  - Express response object.
-     * @returns  {JSON}          [Describe the JSON structure returned]
-     * @throws   [Error conditions, e.g., 400 on invalid input, 500 on contract failure]
+     * @returns  {JSON} {Address, balanceETH, blockNumber}
+     * @throws   500 on RPC or network failure
      *
      * @example
      * // Example request
-     * curl -X POST http://localhost:3001/contract/value -H "Content-Type: application/json" -d '{"value": 42}'
+     * curl http://localhost:3039/api/SundayApiTest
      *
      * // Example response
      * {
-     *   "message": "Value updated",
-     *   "txHash": "0x..."
+     *   "address": "0xde0B295669a9FD93d5F28D9Ec85E40f4cb697BAe",
+     *   "balanceETH": "10774.45",
+     *   "blockNumber": 25051766
      * }
      */
+    app.get('/api/SundayApiTest', async (req, res) => {
+        try {
+            const provider = new ethers.JsonRpcProvider(
+                'https://ethereum-rpc.publicnode.com'
+            );
+
+            // Ethereum Foundation's well-known public address
+            const EF_ADDRESS = '0xde0B295669a9FD93d5F28D9Ec85E40f4cb697BAe';
+
+            const [balanceWei, blockNumber] = await Promise.all([
+                provider.getBalance(EF_ADDRESS),
+                provider.getBlockNumber(),
+            ]);
+
+            const balanceETH = parseFloat(ethers.formatEther(balanceWei)).toFixed(2);
+
+            const result = {
+                address: EF_ADDRESS,
+                balanceETH,
+                blockNumber,
+            };
+
+            // Print result to console
+            console.log('SundayApiTest result:', result);
+
+            res.json(result);
+        } catch (err) {
+            console.error('SundayApiTest error:', err.message);
+            res.status(500).json({ error: 'Failed to fetch blockchain data' });
+        }
+    });
+
 
     // Serve static files in production
     if (process.env.NODE_ENV === 'production') {
